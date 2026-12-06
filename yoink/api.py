@@ -46,6 +46,11 @@ _DEFAULT_FLAT_EXT: dict[str, str] = {
     "scala": ".scala",
     "lua": ".lua",
     "elixir": ".ex",
+    "zig": ".zig",
+    "haskell": ".hs",
+    "ocaml": ".ml",
+    "rlang": ".R",
+    "bash": ".sh",
 }
 
 
@@ -287,3 +292,113 @@ def analyze(
 
 
 __all__ = ["yoink", "extract", "analyze"]
+
+
+def list_symbols(
+    repo: str | Path = ".",
+    *,
+    language: str | None = None,
+    pattern: str | None = None,
+) -> list[dict[str, object]]:
+    """List top-level extractable symbols (functions, classes, types) in a repository."""
+    checkout_path, _, _ = acquire(str(repo))
+    if not checkout_path.exists():
+        raise SourceNotFoundError(f"source path does not exist: {checkout_path}")
+    lang = normalize_lang_id(language) if language else detect_language(checkout_path)
+    mods = _module_map(checkout_path, lang)
+    graph = _build_graph(checkout_path, lang, mods)
+
+    items: list[dict[str, object]] = []
+    pat_lower = pattern.lower() if pattern else None
+    for mod_name in sorted(graph.defns.keys()):
+        for d in graph.defns[mod_name]:
+            if d.kind == "import":
+                continue
+            if pat_lower and pat_lower not in d.name.lower() and pat_lower not in mod_name.lower():
+                continue
+            items.append({
+                "module": mod_name,
+                "symbol": d.name,
+                "qualified": f"{mod_name}:{d.name}",
+                "kind": d.kind,
+                "lineno": d.lineno,
+                "end_lineno": d.end_lineno,
+                "language": lang,
+            })
+    return items
+
+
+def format_install_command(closure: Closure, language: str) -> str:
+    """Return a ready-to-paste package manager install command for external deps."""
+    if not closure.external:
+        return ""
+    names = sorted({d.name for d in closure.external})
+    if language == "python":
+        return "pip install " + " ".join(names)
+    if language == "jsts":
+        return "npm install " + " ".join(names)
+    if language == "go":
+        return "go get " + " ".join(names)
+    if language == "rust":
+        return "cargo add " + " ".join(names)
+    if language == "ruby":
+        return "gem install " + " ".join(names)
+    if language == "php":
+        return "composer require " + " ".join(names)
+    return " ".join(names)
+
+
+def render_tree(
+    target: str,
+    repo: str | Path = ".",
+    *,
+    language: str | None = None,
+    fmt: str = "ascii",
+) -> str:
+    """Render the module dependency closure as ASCII tree, Mermaid flowchart, or Graphviz DOT."""
+    checkout_path, _, _ = acquire(str(repo))
+    lang = normalize_lang_id(language) if language else detect_language(checkout_path)
+    spec = _get_spec_or_none(lang)
+    mods = _module_map(checkout_path, lang)
+    graph = _build_graph(checkout_path, lang, mods)
+    target_mod, target_sym = _resolve_target(mods, graph, target, lang)
+    closure = _compute_closure(graph, target_mod, target_sym, checkout_path, spec, None, allow_gpl=True)
+
+    mod_set = set(closure.modules)
+    edges: list[tuple[str, str]] = []
+    for e in graph.imports:
+        if e.importer in mod_set and e.module in mod_set and e.importer != e.module:
+            pair = (e.importer, e.module)
+            if pair not in edges:
+                edges.append(pair)
+
+    f = fmt.lower()
+    if f == "mermaid":
+        lines = ["graph TD"]
+        for m in sorted(mod_set):
+            safe = m.replace(".", "_").replace("-", "_").replace("/", "_")
+            lines.append(f'    {safe}["{m}"]')
+        for u, v in sorted(edges):
+            su = u.replace(".", "_").replace("-", "_").replace("/", "_")
+            sv = v.replace(".", "_").replace("-", "_").replace("/", "_")
+            lines.append(f"    {su} --> {sv}")
+        return "\n".join(lines) + "\n"
+
+    if f == "dot":
+        lines = ["digraph yoink {"]
+        for m in sorted(mod_set):
+            lines.append(f'    "{m}";')
+        for u, v in sorted(edges):
+            lines.append(f'    "{u}" -> "{v}";')
+        lines.append("}")
+        return "\n".join(lines) + "\n"
+
+    # Default: ASCII tree
+    lines = [f"{closure.target or target} ({lang}, {len(mod_set)} module(s))"]
+    sorted_mods = sorted(mod_set)
+    for idx, m in enumerate(sorted_mods):
+        branch = "└── " if idx == len(sorted_mods) - 1 else "├── "
+        lines.append(f"{branch}{m}")
+    if closure.external:
+        lines.append("External packages: " + ", ".join(sorted({d.name for d in closure.external})))
+    return "\n".join(lines) + "\n"

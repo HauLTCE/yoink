@@ -63,6 +63,15 @@ class _ASTVisitor(ast.NodeVisitor):
         self._in_try_import = False
         self._depth = 0
 
+    def visit_If(self, node: ast.If) -> None:
+        test_src = ast.unparse(node.test).strip() if hasattr(ast, "unparse") else ""
+        if test_src == "TYPE_CHECKING" or test_src.endswith(".TYPE_CHECKING"):
+            # Skip type-checking-only imports so they do not bloat runtime closure
+            for stmt in node.orelse:
+                self.visit(stmt)
+            return
+        self.generic_visit(node)
+
     def visit_Try(self, node: ast.Try) -> None:
         catches_import_err = False
         for handler in node.handlers:
@@ -212,7 +221,7 @@ class _ASTVisitor(ast.NodeVisitor):
                 )
         self.generic_visit(node)
 
-    def visit_TypeAlias(self, node: ast. AST) -> None:  # Python 3.12+ `type X = ...`
+    def visit_TypeAlias(self, node: ast.AST) -> None:  # Python 3.12+ `type X = ...`
         if self._depth == 0 and hasattr(node, "name") and isinstance(node.name, ast.Name):
             self.defns.append(
                 Defn(

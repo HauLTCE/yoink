@@ -28,6 +28,12 @@ _MANIFEST_MARKERS: tuple[tuple[str, str], ...] = (
     ("pom.xml", "java"),
     ("build.gradle.kts", "kotlin"),
     ("build.gradle", "java"),
+    ("build.zig.zon", "zig"),
+    ("build.zig", "zig"),
+    ("package.yaml", "haskell"),
+    ("stack.yaml", "haskell"),
+    ("dune-project", "ocaml"),
+    ("DESCRIPTION", "rlang"),
 )
 
 

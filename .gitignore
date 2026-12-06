@@ -1,28 +1,57 @@
+# Python bytecode and caches
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 .Python
+
+# Packaging and build output
 build/
-develop-eggs/
 dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
+.eggs/
+wheels/
+sdist/
+
+# Virtual environments
 .venv/
 venv/
 env/
+
+# Test and linter caches
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+
+# Yoink cache and local extraction output
 .yoink-cache/
-test/
+yoink_out/
+vendor/
+
+# Environment files and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.pypirc
+
+# Logs and scratch files
+*.log
+tmp/
+.tmp/
+.cache/
+
+# Editor and OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+Desktop.ini

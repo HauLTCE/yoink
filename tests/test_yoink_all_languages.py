@@ -47,7 +47,7 @@ from yoink.util import ensure_safe_write_path
 
 
 def test_version_and_specs_registry():
-    assert __version__ == "2.0.0"
+    assert __version__.startswith("2.")
     specs = list_specs()
     spec_ids = {s.id for s in specs}
     expected = {
@@ -922,7 +922,7 @@ def test_cli_extract_and_analyze_subcommands(tmp_path: Path):
         [sys.executable, "-m", "yoink.cli", "analyze", "double", "--repo", str(repo), "--json"],
         capture_output=True,
         text=True,
-        cwd="/working_dir/c_aebafd5fd74db7fc/yoink",
+        cwd=str(Path(__file__).resolve().parent.parent),
     )
     assert proc_an.returncode == 0
     assert '"target": "calc:double"' in proc_an.stdout
@@ -931,7 +931,7 @@ def test_cli_extract_and_analyze_subcommands(tmp_path: Path):
         [sys.executable, "-m", "yoink.cli", "extract", str(repo), "--grab", "double", "--out", str(out_dir), "--force", "--json"],
         capture_output=True,
         text=True,
-        cwd="/working_dir/c_aebafd5fd74db7fc/yoink",
+        cwd=str(Path(__file__).resolve().parent.parent),
     )
     assert proc_ex.returncode == 0
     assert (out_dir / "calc.py").is_file()

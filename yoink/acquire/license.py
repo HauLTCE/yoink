@@ -1,7 +1,9 @@
-"""SPDX-flavored license sniffing from root LICENSE/COPYING files."""
+"""SPDX-flavored license sniffing from root LICENSE/COPYING files and project manifests."""
 
 from __future__ import annotations
 
+import json
+import tomllib
 from pathlib import Path
 
 _PREFIXES = ("LICENSE", "LICENCE", "COPYING")
@@ -26,6 +28,8 @@ def _classify(text: str) -> str:
         return "Apache-2.0"
     if "mozilla public license" in t and "2.0" in t:
         return "MPL-2.0"
+    if "gnu affero general public license" in t or "agpl" in t:
+        return "AGPL-3.0"
     if "gnu lesser general public license" in t or "lgpl" in t:
         return "LGPL-2.1"
     if "gnu general public license" in t:
@@ -33,14 +37,19 @@ def _classify(text: str) -> str:
             return "GPL-3.0"
         if "version 2" in t or "gplv2" in t or "gpl-2" in t:
             return "GPL-2.0"
-        return "GPL-3.0"  # shrug, latest wins
+        return "GPL-3.0"
+    if "boost software license" in t:
+        return "BSL-1.0"
+    if "creative commons" in t and ("cc0" in t or "public domain dedication" in t):
+        return "CC0-1.0"
+    if "isc license" in t or ("permission to use, copy, modify, and/or distribute this software" in t):
+        return "ISC"
     if "the unlicense" in t or "unlicense.org" in t:
         return "Unlicense"
     if "redistribution and use in source and binary forms" in t:
         if "neither the name" in t or "nor the names" in t:
             return "BSD-3-Clause"
         return "BSD-2-Clause"
-    # mit last-ish: its phrases are generic enough to false-positive elsewhere
     if "permission is hereby granted, free of charge" in t and (
         "the software" in t or "mit license" in t
     ):
@@ -48,11 +57,35 @@ def _classify(text: str) -> str:
     return "other"
 
 
+def _detect_from_manifests(root: Path) -> str | None:
+    pyproject = root / "pyproject.toml"
+    if pyproject.is_file():
+        try:
+            data = tomllib.loads(pyproject.read_text(encoding="utf-8", errors="ignore"))
+            lic = data.get("project", {}).get("license")
+            if isinstance(lic, dict) and lic.get("text"):
+                return str(lic["text"])
+            if isinstance(lic, str) and lic.strip():
+                return lic.strip()
+        except Exception:
+            pass
+
+    pkg_json = root / "package.json"
+    if pkg_json.is_file():
+        try:
+            data = json.loads(pkg_json.read_text(encoding="utf-8", errors="ignore"))
+            if isinstance(data.get("license"), str) and data["license"].strip():
+                return data["license"].strip()
+        except Exception:
+            pass
+    return None
+
+
 def detect_license(root: Path) -> str | None:
-    """Best-effort SPDX id for the repo's root license file."""
+    """Best-effort SPDX id for the repo's root license file or project manifest."""
     lic = find_license_file(root)
     if lic is None:
-        return None
+        return _detect_from_manifests(root)
     try:
         head = lic.read_bytes()[:_READ_BYTES].decode("utf-8", errors="replace")
     except OSError:

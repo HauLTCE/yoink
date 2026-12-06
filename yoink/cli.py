@@ -8,8 +8,16 @@ from pathlib import Path
 from typing import Optional
 
 from yoink import __version__
-from yoink.api import analyze as api_analyze
-from yoink.api import yoink as api_yoink
+import json
+import tempfile
+from yoink.api import (
+    analyze as api_analyze,
+    format_install_command,
+    list_symbols as api_list_symbols,
+    render_tree as api_render_tree,
+    yoink as api_yoink,
+)
+from yoink.lang import list_specs
 from yoink.errors import StrictModeError, YoinkError
 from yoink.report import print_doctor, print_error, print_result
 
@@ -39,6 +47,10 @@ def _run_extract(
     json_out: bool = False,
     max_depth: Optional[int] = None,
     force: bool = False,
+    dry_run: bool = False,
+    stdout_flat: bool = False,
+    no_manifest: bool = False,
+    requirements: bool = False,
 ) -> int:
     eff_mode = "flat" if flat else ("doctor" if doctor else ("bundle" if bundle else mode))
     try:
@@ -55,6 +67,51 @@ def _run_extract(
             print_doctor(closure, json_mode=json_out)
             return 0
 
+        if dry_run:
+            closure = api_analyze(
+                grab or "",
+                repo=src,
+                language=language,
+                allow_gpl=allow_gpl,
+                max_depth=max_depth,
+            )
+            if strict and closure.unresolved:
+                raise StrictModeError("unresolved references detected in strict mode")
+            if json_out:
+                print(json.dumps({
+                    "dry_run": True,
+                    "target": closure.target,
+                    "modules": sorted(closure.modules),
+                    "stdlib": sorted(closure.stdlib),
+                    "external": [d.name for d in closure.external],
+                    "unresolved": len(closure.unresolved),
+                }, indent=2))
+            else:
+                print_doctor(closure, json_mode=False)
+                if requirements and closure.external:
+                    print("Install deps:", format_install_command(closure, language or "python"))
+            return 0
+
+        if stdout_flat:
+            with tempfile.TemporaryDirectory(prefix="yoink-stdout-") as td:
+                tmp_out = Path(td) / (flat_name or "flat_out.py")
+                manifest, emit_res, _ = api_yoink(
+                    src,
+                    symbol=grab,
+                    out=tmp_out,
+                    mode="flat",
+                    language=language,
+                    max_depth=max_depth,
+                    allow_gpl=allow_gpl,
+                    strict=strict,
+                    emit_manifest=False,
+                    force=True,
+                    flat_name=flat_name,
+                )
+                if emit_res.files:
+                    sys.stdout.write(Path(emit_res.files[0]).read_text(encoding="utf-8"))
+            return 0
+
         manifest, emit_res, _ = api_yoink(
             src,
             symbol=grab,
@@ -65,11 +122,15 @@ def _run_extract(
             allow_gpl=allow_gpl,
             test=test,
             strict=strict,
+            emit_manifest=not no_manifest,
             force=force,
             as_zip=zip_out,
             flat_name=flat_name,
         )
         print_result(manifest, emit_res.output_dir, json_mode=json_out)
+        if requirements and manifest.external_deps and not json_out:
+            names = sorted({d.name for d in manifest.external_deps})
+            print("External deps:", ", ".join(names))
         return 0
     except StrictModeError as e:
         print_error(e)
@@ -193,6 +254,10 @@ def _main_argparse(argv: list[str] | None = None) -> int:
     p_ex.add_argument("--json", dest="json_out", action="store_true")
     p_ex.add_argument("--max-depth", type=int, default=None)
     p_ex.add_argument("--force", "-f", action="store_true")
+    p_ex.add_argument("--dry-run", action="store_true")
+    p_ex.add_argument("--stdout", dest="stdout_flat", action="store_true")
+    p_ex.add_argument("--no-manifest", action="store_true")
+    p_ex.add_argument("--requirements", action="store_true")
 
     p_an = sub.add_parser("analyze", help="Analyze a target symbol's closure.")
     p_an.add_argument("target")
@@ -201,11 +266,56 @@ def _main_argparse(argv: list[str] | None = None) -> int:
     p_an.add_argument("--json", dest="json_out", action="store_true")
     p_an.add_argument("--strict", action="store_true")
 
+    p_ls = sub.add_parser("list", help="List extractable symbols in a repository.")
+    p_ls.add_argument("repo", nargs="?", default=".")
+    p_ls.add_argument("--lang", "-l", dest="language", default=None)
+    p_ls.add_argument("--filter", dest="pattern", default=None)
+    p_ls.add_argument("--json", dest="json_out", action="store_true")
+
+    p_tr = sub.add_parser("tree", help="Visualize a symbol's dependency closure tree.")
+    p_tr.add_argument("target")
+    p_tr.add_argument("--repo", "-r", default=".")
+    p_tr.add_argument("--lang", "-l", dest="language", default=None)
+    p_tr.add_argument("--format", "-f", dest="fmt", choices=("ascii", "mermaid", "dot"), default="ascii")
+
+    p_lg = sub.add_parser("languages", help="List all supported programming languages.")
+    p_lg.add_argument("--json", dest="json_out", action="store_true")
+
     # Support shorthand `yoink <src> --grab <sym>` without explicit subcommand
-    if not args_list or args_list[0] not in ("extract", "analyze", "-h", "--help"):
+    if not args_list or args_list[0] not in ("extract", "analyze", "list", "tree", "languages", "-h", "--help"):
         args_list = ["extract", *args_list]
 
     ns = parser.parse_args(args_list)
+    if ns.subcmd == "languages":
+        items = [{"id": "python", "name": "Python", "extensions": [".py", ".pyi"], "package_manager": "pip"}]
+        for s in list_specs():
+            items.append({"id": s.id, "name": s.name, "extensions": list(s.extensions), "package_manager": s.package_manager})
+        if ns.json_out:
+            print(json.dumps(items, indent=2))
+        else:
+            print(f"Supported languages ({len(items)}):")
+            for it in items:
+                print(f"  {it['id']:<12} {it['name']:<18} {', '.join(it['extensions'])}")
+        return 0
+    if ns.subcmd == "list":
+        try:
+            syms = api_list_symbols(ns.repo, language=ns.language, pattern=ns.pattern)
+            if ns.json_out:
+                print(json.dumps(syms, indent=2))
+            else:
+                for s in syms:
+                    print(f"{s['qualified']}  ({s['kind']}, L{s['lineno']}-{s['end_lineno']})")
+            return 0
+        except YoinkError as e:
+            print_error(e)
+            return 1
+    if ns.subcmd == "tree":
+        try:
+            sys.stdout.write(api_render_tree(ns.target, repo=ns.repo, language=ns.language, fmt=ns.fmt))
+            return 0
+        except YoinkError as e:
+            print_error(e)
+            return 1
     if ns.subcmd == "analyze":
         return _run_analyze(
             target=ns.target,
@@ -231,14 +341,18 @@ def _main_argparse(argv: list[str] | None = None) -> int:
         json_out=ns.json_out,
         max_depth=ns.max_depth,
         force=ns.force,
+        dry_run=ns.dry_run,
+        stdout_flat=ns.stdout_flat,
+        no_manifest=ns.no_manifest,
+        requirements=ns.requirements,
     )
 
 
 def main() -> None:
-    if _HAS_TYPER and len(sys.argv) > 1 and sys.argv[1] in ("extract", "analyze", "--help", "-h", "--version"):
-        app()
-    else:
+    try:
         sys.exit(_main_argparse())
+    except BrokenPipeError:
+        sys.exit(0)
 
 
 if __name__ == "__main__":

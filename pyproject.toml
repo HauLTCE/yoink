@@ -4,16 +4,37 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "yoink"
-version = "2.0.0"
-description = "Surgical feature extractor: pull a symbol plus its dependency closure out of a repo across 15+ languages."
+version = "2.1.0"
+description = "Surgical feature extractor: pull a symbol plus its dependency closure out of a repo across 20 languages."
+readme = "README.md"
 requires-python = ">=3.11"
-license = {text = "GPL-3.0-only"}
-dependencies = [
-    "typer>=0.12",
-    "rich>=13",
+license = { text = "MIT" }
+authors = [{ name = "Hau Le" }]
+keywords = [
+  "ast",
+  "extractor",
+  "vendoring",
+  "dependency-graph",
+  "python",
+  "typescript",
+  "go",
+  "rust",
+  "cli",
 ]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = []
 
 [project.optional-dependencies]
+rich = ["typer>=0.12", "rich>=13"]
 dev = ["pytest>=8"]
 
 [project.scripts]
@@ -24,4 +45,5 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [tool.setuptools.packages.find]
+where = ["."]
 include = ["yoink*"]

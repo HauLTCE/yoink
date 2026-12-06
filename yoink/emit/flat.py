@@ -125,9 +125,9 @@ def _flat_python(
 
 
 def _comment_prefix(lang_id: str) -> str:
-    if lang_id in ("ruby", "elixir", "python"):
+    if lang_id in ("ruby", "elixir", "python", "rlang", "bash"):
         return "#"
-    if lang_id == "lua":
+    if lang_id in ("lua", "haskell"):
         return "--"
     return "//"
 

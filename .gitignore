@@ -55,3 +55,7 @@ tmp/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local tooling
+.claude/
+.cursor/

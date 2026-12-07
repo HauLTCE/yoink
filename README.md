@@ -9,15 +9,15 @@ Sometimes you only need one function or class from a large repository, and pulli
 `yoink` requires Python 3.11 or newer and runs with zero required runtime dependencies (optional `typer` and `rich` extras enable rich terminal tables).
 
 ```bash
-pipx install yoink
+pipx install yoink-dev
 # or
-pip install yoink
+pip install yoink-dev
 ```
 
 For rich terminal tables or local development:
 
 ```bash
-pip install "yoink[rich]"
+pip install "yoink-dev[rich]"
 # or from a local clone
 git clone https://github.com/HauLTCE/yoink.git
 cd yoink
@@ -45,7 +45,7 @@ yoink extract ./requests --grab parse_header_links --flat --stdout
 
 Version **2.1.0** makes `yoink` zero-dependency out of the box and expands language and CLI coverage:
 
-- **Zero-dependency `pip` / `pipx` install**: `typer` and `rich` are now optional (`yoink[rich]`), so the core CLI and Python API install cleanly with stdlib only, plus `python -m yoink` support.
+- **Zero-dependency `pip` / `pipx` install**: `typer` and `rich` are now optional (`yoink-dev[rich]`), so the core CLI and Python API install cleanly with stdlib only, plus `python -m yoink` support.
 - **20 supported languages**: added **Zig**, **Haskell**, **OCaml**, **R**, and **Bash/Shell** alongside Python, JS/TS, Go, Rust, C/C++, C#, Java, Kotlin, PHP, Ruby, Swift, Dart, Scala, Lua, and Elixir.
 - **Symbol discovery & dependency trees (`yoink list`, `yoink tree`, `yoink languages`)**: browse extractable symbols before grabbing them and export dependency graphs as ASCII trees, Mermaid flowcharts, or Graphviz DOT.
 - **Faster workflow flags**: `--dry-run` to preview closures without touching disk, `--stdout` to pipe flat extractions straight to your clipboard or editor, `--no-manifest` to skip `yoink.manifest.json`, and `--requirements` to print external package install commands.

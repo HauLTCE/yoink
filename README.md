@@ -1,5 +1,9 @@
 # yoink
 
+[![PyPI](https://img.shields.io/pypi/v/yoink-dev)](https://pypi.org/project/yoink-dev/)
+[![Python](https://img.shields.io/pypi/pyversions/yoink-dev)](https://pypi.org/project/yoink-dev/)
+[![License: MIT](https://img.shields.io/github/license/HauLTCE/yoink)](LICENSE)
+
 Sometimes you only need one function or class from a large repository, and pulling in the entire library feels like overkill. Copying the file by hand usually means chasing down private helpers in the same module, relative imports two directories up, and third-party packages whose import names do not match what you pass to `pip` or `npm`.
 
 `yoink` traces a target symbol and the internal files it depends on from a local directory or Git repository, checks the upstream license, maps third-party packages back to their manifest versions, and writes out either a clean directory bundle or a single self-contained flat file.
@@ -100,6 +104,75 @@ print(manifest.modules, manifest.output.lines)
 ```
 
 ## Compatibility and advanced use
+
+### CLI reference
+
+Global options `-h` / `--help` print usage and `--version` prints the version (`yoink 2.1.0`). `python -m yoink` works as an alternative to `yoink`. You can also omit the `extract` subcommand as shorthand (for example, `yoink ./requests --grab parse_header_links --flat --stdout`).
+
+| Command | What it does |
+| --- | --- |
+| `yoink extract [src]` | Extract a symbol or module closure (`src` defaults to `.`; accepts local path, `gh:owner/repo[@ref]`, or Git URL). |
+| `yoink analyze <target>` | Analyze a target symbol's dependency closure without writing files. |
+| `yoink list [repo]` | List extractable symbols in a repository (`repo` defaults to `.`). |
+| `yoink tree <target>` | Visualize a symbol's dependency closure tree (`ascii`, `mermaid`, or `dot`). |
+| `yoink languages` | List all 20 supported programming languages and file extensions. |
+
+#### `yoink extract [src]`
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--grab GRAB`, `-g GRAB` | none | Target symbol or module to extract. |
+| `--mode MODE`, `-m MODE` | `bundle` | Output mode: `bundle`, `flat`, or `doctor`. |
+| `--bundle` | off | Shortcut for `--mode bundle`. |
+| `--flat` | off | Shortcut for `--mode flat`. |
+| `--doctor` | off | Shortcut for `--mode doctor` (analyze only). |
+| `--out OUT`, `-o OUT` | auto | Output directory or file path. |
+| `--zip` | off | Package emitted output into a `.zip` archive. |
+| `--flat-name NAME` | auto | Custom filename for `--flat` mode. |
+| `--lang LANGUAGE`, `-l LANGUAGE` | auto | Explicit language override. |
+| `--test COMMAND` | none | Post-extract verification command run in an isolated temporary sandbox. |
+| `--strict` | off | Exit with code `2` if unresolved references exist. |
+| `--allow-gpl` | off | Permit extraction from `GPL` / `LGPL` / `AGPL` repositories. |
+| `--json` | off | Emit structured JSON output. |
+| `--max-depth N` | unlimited | Maximum BFS traversal depth. |
+| `--force`, `-f` | off | Overwrite a non-empty output directory or existing file. |
+| `--dry-run` | off | Preview the dependency closure without writing files to disk. |
+| `--stdout` | off | Emit a flat extraction directly to stdout without writing files. |
+| `--no-manifest` | off | Skip writing `yoink.manifest.json`. |
+| `--requirements` | off | Print external dependency names / install commands. |
+
+#### `yoink analyze <target>`
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--repo REPO`, `-r REPO` | `.` | Repository path or URL. |
+| `--lang LANGUAGE`, `-l LANGUAGE` | auto | Explicit language override. |
+| `--json` | off | Emit JSON report. |
+| `--strict` | off | Exit with code `2` on unresolved references. |
+
+#### `yoink list [repo]`
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--lang LANGUAGE`, `-l LANGUAGE` | auto | Explicit language override. |
+| `--filter PATTERN` | none | Filter listed symbols by substring/pattern. |
+| `--json` | off | Emit JSON output. |
+
+#### `yoink tree <target>`
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--repo REPO`, `-r REPO` | `.` | Repository path or URL. |
+| `--lang LANGUAGE`, `-l LANGUAGE` | auto | Explicit language override. |
+| `--format {ascii,mermaid,dot}`, `-f` | `ascii` | Tree output format. |
+
+#### `yoink languages`
+
+| Flag | Description |
+| --- | --- |
+| `--json` | Emit JSON output. |
+
+### Languages, layouts & safety
 
 - **20 languages**: Python (full stdlib `ast` + intra-module slicing), JS/TS (`tsconfig.json` aliases, ESM/CJS), Go, Rust, C/C++ (header/impl pairing), C#, Java, Kotlin, PHP (PSR-4), Ruby, Swift, Dart, Scala, Lua, Elixir, Zig, Haskell, OCaml, R, and Bash/Shell.
 - **Output layouts**: `--bundle` (default, keeps relative directory structure and copies upstream `LICENSE`), `--flat` (topologically ordered single file with deduplicated imports), plus `--zip` to package either mode into a `.zip` archive.

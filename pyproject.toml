@@ -35,7 +35,19 @@ dependencies = []
 
 [project.optional-dependencies]
 rich = ["typer>=0.12", "rich>=13"]
-dev = ["pytest>=8", "build>=1.0", "twine>=5.0"]
+dev = [
+  "pytest>=8",
+  "build>=1.0",
+  "twine>=5.0",
+  "click",
+  "jinja2",
+  "urllib3",
+  "requests",
+  "tabulate",
+  "python-dotenv",
+  "Markdown",
+  "beautifulsoup4",
+]
 
 [project.urls]
 Homepage = "https://github.com/HauLTCE/yoink"

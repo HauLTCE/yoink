@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import logging
 import tomllib
 from pathlib import Path
+
+_logger = logging.getLogger(__name__)
 
 _PREFIXES = ("LICENSE", "LICENCE", "COPYING")
 _READ_BYTES = 8192
@@ -67,8 +70,8 @@ def _detect_from_manifests(root: Path) -> str | None:
                 return str(lic["text"])
             if isinstance(lic, str) and lic.strip():
                 return lic.strip()
-        except Exception:
-            pass
+        except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:
+            _logger.debug("Skipping unreadable pyproject.toml for license detection: %s", exc)
 
     pkg_json = root / "package.json"
     if pkg_json.is_file():
@@ -76,8 +79,8 @@ def _detect_from_manifests(root: Path) -> str | None:
             data = json.loads(pkg_json.read_text(encoding="utf-8", errors="ignore"))
             if isinstance(data.get("license"), str) and data["license"].strip():
                 return data["license"].strip()
-        except Exception:
-            pass
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            _logger.debug("Skipping unreadable package.json for license detection: %s", exc)
     return None
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import logging
 import json
 import re
 import sys
@@ -17,6 +18,8 @@ from yoink.lang.resolve import build_namespace_map, resolve_import_all
 from yoink.model import Closure, ExternalDep, ImportEdge, ModuleGraph, ModuleInfo, Unresolved
 from yoink.slice import needed_defns, parse_module, stmt_defined_names
 from yoink.util import read_text
+
+_logger = logging.getLogger(__name__)
 
 _PYTHON_STDLIB: frozenset[str] = frozenset(getattr(sys, "stdlib_module_names", ())) | {
     "typing",
@@ -191,8 +194,8 @@ def _parse_manifest_deps(root: Path, language: str) -> dict[str, tuple[str, str 
                             continue
                         ver = spec if isinstance(spec, str) else (spec.get("version") if isinstance(spec, dict) else None)
                         deps[_norm_pkg_key(pkg)] = (pkg, str(ver) if ver else None, "pyproject.toml")
-            except Exception:
-                pass
+            except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:
+                _logger.debug("Skipping unreadable pyproject.toml: %s", exc)
 
         for req_file in ("requirements.txt", "requirements-dev.txt"):
             req_path = root / req_file
@@ -217,8 +220,8 @@ def _parse_manifest_deps(root: Path, language: str) -> dict[str, tuple[str, str 
                     if isinstance(sec_dict, dict):
                         for pkg, ver in sec_dict.items():
                             deps[pkg] = (pkg, str(ver), "package.json")
-            except Exception:
-                pass
+            except (OSError, ValueError, json.JSONDecodeError) as exc:
+                _logger.debug("Skipping unreadable package.json: %s", exc)
 
     elif language == "go":
         gomod = root / "go.mod"
@@ -241,8 +244,8 @@ def _parse_manifest_deps(root: Path, language: str) -> dict[str, tuple[str, str 
                             crate_ident = pkg.replace("-", "_")
                             deps[crate_ident] = (pkg, str(ver) if ver else None, "Cargo.toml")
                             deps[pkg] = (pkg, str(ver) if ver else None, "Cargo.toml")
-            except Exception:
-                pass
+            except (OSError, ValueError, tomllib.TOMLDecodeError) as exc:
+                _logger.debug("Skipping unreadable Cargo.toml: %s", exc)
 
     elif language == "php":
         comp = root / "composer.json"
@@ -256,8 +259,8 @@ def _parse_manifest_deps(root: Path, language: str) -> dict[str, tuple[str, str 
                             if pkg == "php" or pkg.startswith("ext-"):
                                 continue
                             deps[pkg.lower()] = (pkg, str(ver), "composer.json")
-            except Exception:
-                pass
+            except (OSError, ValueError, json.JSONDecodeError) as exc:
+                _logger.debug("Skipping unreadable composer.json: %s", exc)
 
     elif language == "ruby":
         gemfile = root / "Gemfile"
@@ -269,7 +272,11 @@ def _parse_manifest_deps(root: Path, language: str) -> dict[str, tuple[str, str 
     elif language == "csharp":
         for csproj in root.glob("*.csproj"):
             try:
-                tree = ET.fromstring(read_text(csproj))
+                xml_text = read_text(csproj)
+                if "<!doctype" in xml_text.lower() or "<!entity" in xml_text.lower():
+                    _logger.debug("Skipping csproj with XML DTD/ENTITY declaration: %s", csproj)
+                    continue
+                tree = ET.fromstring(xml_text)  # noqa: S314 - DTD/ENTITY rejected above
                 for elem in tree.iter("PackageReference"):
                     inc = elem.attrib.get("Include") or elem.attrib.get("Update")
                     ver = elem.attrib.get("Version")
@@ -277,8 +284,8 @@ def _parse_manifest_deps(root: Path, language: str) -> dict[str, tuple[str, str 
                         deps[inc] = (inc, ver, csproj.name)
                         deps[_norm_pkg_key(inc)] = (inc, ver, csproj.name)
                         deps[inc.split(".")[0]] = (inc, ver, csproj.name)
-            except Exception:
-                pass
+            except (OSError, ValueError, ET.ParseError) as exc:
+                _logger.debug("Skipping unreadable csproj %s: %s", csproj, exc)
 
     elif language in ("java", "kotlin"):
         pom = root / "pom.xml"

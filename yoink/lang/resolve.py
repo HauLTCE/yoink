@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
@@ -11,6 +12,8 @@ from yoink.gitignore import iter_files, load_ignore
 from yoink.lang import LangSpec
 from yoink.model import ModuleGraph, ModuleInfo
 from yoink.util import find_source_root, read_text
+
+_logger = logging.getLogger(__name__)
 
 _DECL_PACKAGE_RE = re.compile(
     r"^\s*package\s+([A-Za-z_][A-Za-z0-9_.]*)\s*;?", re.MULTILINE
@@ -221,8 +224,8 @@ def build_namespace_map(
                             clean_prefix = prefix.strip("\\")
                             clean_dir = str(target_dir).strip("/")
                             ns_map[f"__psr4__:{clean_prefix}"] = clean_dir
-            except Exception:
-                pass
+            except (OSError, ValueError, json.JSONDecodeError, TypeError) as exc:
+                _logger.debug("Skipping unreadable composer.json for PSR-4 map: %s", exc)
 
     elif spec.id == "jsts":
         for cfg_name in ("tsconfig.json", "jsconfig.json"):
@@ -241,8 +244,8 @@ def build_namespace_map(
                             target_prefix = str(targets[0]).rstrip("*")
                             joined = PurePosixPath(base_url) / target_prefix
                             ns_map[f"__ts_alias__:{alias_prefix}"] = joined.as_posix().lstrip("./")
-                except Exception:
-                    pass
+                except (OSError, ValueError, json.JSONDecodeError, TypeError) as exc:
+                    _logger.debug("Skipping unreadable %s: %s", cfg_name, exc)
 
     elif spec.id == "dart":
         pub = root / "pubspec.yaml"

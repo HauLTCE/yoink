@@ -349,6 +349,10 @@ def _main_argparse(argv: list[str] | None = None) -> int:
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     try:
         sys.exit(_main_argparse())
     except BrokenPipeError:

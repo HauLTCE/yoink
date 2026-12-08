@@ -72,7 +72,7 @@ class TestYoinkCliAndPackaging(unittest.TestCase):
             for fmt in ("ascii", "mermaid", "dot"):
                 tr = _run_cli("tree", "double_plus_one", "--repo", str(repo), "--format", fmt)
                 self.assertEqual(tr.returncode, 0, tr.stderr)
-                self.assertIn("double_plus_one", tr.stdout)
+                self.assertIn("math_utils", tr.stdout)
 
             out_dir = pathlib.Path(tmp) / "out"
             dry = _run_cli("extract", str(repo), "--grab", "double_plus_one", "--dry-run", "--out", str(out_dir), "--json")
@@ -80,7 +80,7 @@ class TestYoinkCliAndPackaging(unittest.TestCase):
             self.assertFalse(out_dir.exists())
 
     def test_csproj_xml_entity_declaration_is_safely_skipped(self) -> None:
-        from yoink.closure import _discover_manifest_deps
+        from yoink.closure import _parse_manifest_deps
 
         with tempfile.TemporaryDirectory() as tmp:
             csproj = pathlib.Path(tmp) / "Evil.csproj"
@@ -90,7 +90,7 @@ class TestYoinkCliAndPackaging(unittest.TestCase):
                 '<Project><ItemGroup><PackageReference Include="Newtonsoft.Json" Version="13.0.1" /></ItemGroup></Project>',
                 encoding="utf-8",
             )
-            deps = _discover_manifest_deps(pathlib.Path(tmp), "csharp")
+            deps = _parse_manifest_deps(pathlib.Path(tmp), "csharp")
             self.assertEqual(deps, {})
 
     def test_missing_symbol_and_unknown_command_exit_nonzero(self) -> None:

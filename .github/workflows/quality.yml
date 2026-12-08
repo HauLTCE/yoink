@@ -1,0 +1,70 @@
+name: Quality & Coverage
+
+on:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - "**/*.md"
+  pull_request:
+    paths-ignore:
+      - "**/*.md"
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ruff
+        run: python -m pip install --upgrade pip ruff
+
+      - name: Lint and static security check (Ruff)
+        run: ruff check yoink tests --select E9,F63,F7,F82,S --ignore S101,S603,S607
+
+      - name: Compile-check all Python files
+        run: python -m compileall -q yoink tests
+
+      - name: Verify zero runtime dependencies
+        run: |
+          python - << 'EOF'
+          import tomllib
+          data = tomllib.loads(open("pyproject.toml", encoding="utf-8").read())
+          deps = data.get("project", {}).get("dependencies", [])
+          assert deps == [], f"Expected zero runtime dependencies, found: {deps}"
+          print("Zero-dependency check OK")
+          EOF
+
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package and coverage
+        run: python -m pip install --upgrade pip coverage && python -m pip install -e ".[dev]"
+
+      - name: Run tests with coverage
+        run: |
+          coverage run --source=yoink -m unittest discover -s tests -p "test_*.py"
+          coverage report --show-missing
